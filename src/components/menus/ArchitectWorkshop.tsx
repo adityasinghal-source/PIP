@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { GenerationResult } from "@/ai/architect";
+import type { GenerationResult, RejectionStage } from "@/ai/architect";
 import { difficultyTarget } from "@/ai/difficulty";
 import { MECHANICS, MECHANIC_LABELS, type GenerationRequest } from "@/schemas/generation-schema";
 import { useArchitect } from "@/store/architect-store";
@@ -20,9 +20,18 @@ const LOADING_LINES = [
   "Sketching a new island…",
   "Placing levers and bridges…",
   "Checking every step with the solver…",
-  "Fixing anything the solver didn't like…",
+  "Choosing where the gears go…",
   "Writing friendly hints…",
 ];
+
+/** Player-facing reason a draft was sent back (validation stage → phrase). */
+const REJECTION_TEXT: Record<RejectionStage, string> = {
+  model: "came back garbled",
+  schema: "had a formatting problem",
+  rules: "broke a placement rule",
+  solver: "couldn't be solved",
+  difficulty: "missed the difficulty target",
+};
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string }) {
   return (
@@ -61,8 +70,15 @@ function LoadingView() {
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, []);
+  const progress = useArchitect((s) => s.progress);
+  const lastRejection = useArchitect((s) => s.lastRejection);
   const secs = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-  const line = LOADING_LINES[Math.min(LOADING_LINES.length - 1, Math.floor(secs / 7))];
+  // Once a design has been rejected, show the real repair loop instead of flavour text.
+  const line =
+    lastRejection && progress
+      ? `Design ${progress.attempt - (progress.type === "rejected" ? 0 : 1)} ${REJECTION_TEXT[lastRejection]}. ` +
+        (progress.type === "attempt" ? `Revising (try ${progress.attempt} of ${progress.maxAttempts})…` : "Revising…")
+      : LOADING_LINES[Math.min(LOADING_LINES.length - 1, Math.floor(secs / 7))];
   return (
     <div className="flex flex-col items-center gap-3 rounded-3xl bg-white/70 px-4 py-6 text-center" role="status" aria-live="polite">
       <div className="relative h-16 w-16">

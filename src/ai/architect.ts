@@ -85,7 +85,17 @@ export interface GenerateOptions {
   /** Override the id (tests). */
   id?: string;
   now?: () => number;
+  /** Called as each attempt starts and when a draft is rejected (drives streamed progress). */
+  onProgress?: (event: ArchitectProgress) => void;
 }
+
+/** Why a draft was sent back: a validation stage, or "model" for a garbled reply. */
+export type RejectionStage = NonNullable<AttemptReport["stage"]>;
+
+/** Progress events the API streams to the Workshop while a generation runs. */
+export type ArchitectProgress =
+  | { type: "attempt"; attempt: number; maxAttempts: number }
+  | { type: "rejected"; attempt: number; stage: RejectionStage; model?: string };
 
 /** A verified campaign level of the same difficulty, used when generation fails. */
 export function fallbackLevel(req: GenerationRequest): Level {
@@ -147,11 +157,21 @@ export async function generateLevel(req: GenerationRequest, opts: GenerateOption
     return fallback(err instanceof ArchitectUnavailableError ? friendlyReason(err) : "The Architect could not start.");
   }
 
+  // A listener must never be able to break generation.
+  const emit = (event: ArchitectProgress) => {
+    try {
+      opts.onProgress?.(event);
+    } catch {
+      /* ignore */
+    }
+  };
+
   let feedback: string | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1 && now() > deadline) {
       return fallback("The Architect ran out of time before finding a valid design.");
     }
+    emit({ type: "attempt", attempt, maxAttempts });
     const t0 = now();
     let turn: ModelTurn;
     try {
@@ -159,6 +179,7 @@ export async function generateLevel(req: GenerationRequest, opts: GenerateOption
     } catch (err) {
       attempts.push({ attempt, ok: false, stage: "model", errors: [err instanceof Error ? err.message : String(err)], ms: now() - t0 });
       if (err instanceof ArchitectUnavailableError) return fallback(friendlyReason(err));
+      emit({ type: "rejected", attempt, stage: "model" });
       // A malformed reply is worth another try with feedback.
       feedback = buildRepairPrompt("schema", ["Your reply was not valid JSON for the level schema. Return only the level JSON."]);
       continue;
@@ -183,6 +204,7 @@ export async function generateLevel(req: GenerationRequest, opts: GenerateOption
       };
     }
     attempts.push({ attempt, ok: false, stage: result.stage, errors: result.errors, ms: now() - t0, model: turn.model });
+    emit({ type: "rejected", attempt, stage: result.stage, model: turn.model });
     feedback = buildRepairPrompt(result.stage, result.errors);
   }
 

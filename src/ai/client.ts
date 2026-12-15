@@ -1,19 +1,30 @@
 import { loadLevel } from "@/game/engine/level-index";
 import type { GenerationRequest } from "@/schemas/generation-schema";
 import { solveLevel } from "@/solver/bfs";
-import type { GenerationResult } from "./architect";
+import type { ArchitectProgress, GenerationResult } from "./architect";
+import { readEventStream, type StreamOutcome } from "./stream";
 
 /** Browser-side call to the Architect API. The API key never leaves the server. */
 
-const CLIENT_TIMEOUT_MS = 240_000;
+// Matches the route's maxDuration: the server streams heartbeats until then.
+const CLIENT_TIMEOUT_MS = 300_000;
 
 export class ArchitectRequestError extends Error {}
 
-export async function requestGeneratedLevel(req: GenerationRequest, signal?: AbortSignal): Promise<GenerationResult> {
+export async function requestGeneratedLevel(
+  req: GenerationRequest,
+  signal?: AbortSignal,
+  onProgress?: (progress: ArchitectProgress) => void,
+): Promise<GenerationResult> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), CLIENT_TIMEOUT_MS);
   const onAbort = () => timeout.abort();
   signal?.addEventListener("abort", onAbort);
+  const networkError = (err: unknown) => {
+    if (signal?.aborted) return new ArchitectRequestError("Cancelled.");
+    if (timeout.signal.aborted) return new ArchitectRequestError("The Architect took too long. Please try again.");
+    return new ArchitectRequestError(err instanceof Error ? `Network problem: ${err.message}` : "Network problem.");
+  };
   try {
     let res: Response;
     try {
@@ -24,16 +35,26 @@ export async function requestGeneratedLevel(req: GenerationRequest, signal?: Abo
         signal: timeout.signal,
       });
     } catch (err) {
-      if (signal?.aborted) throw new ArchitectRequestError("Cancelled.");
-      if (timeout.signal.aborted) throw new ArchitectRequestError("The Architect took too long. Please try again.");
-      throw new ArchitectRequestError(err instanceof Error ? `Network problem: ${err.message}` : "Network problem.");
+      throw networkError(err);
     }
-    const body: unknown = await res.json().catch(() => null);
-    if (!res.ok) {
-      const msg = body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : `Server error ${res.status}.`;
-      throw new ArchitectRequestError(msg);
+    // Validation and rate-limit errors come back as plain JSON with an error status.
+    if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("ndjson")) {
+      const body: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : `Server error ${res.status}.`;
+        throw new ArchitectRequestError(msg);
+      }
+      return verifyResult(body);
     }
-    return verifyResult(body);
+    let outcome: StreamOutcome;
+    try {
+      outcome = await readEventStream(res.body, onProgress);
+    } catch (err) {
+      throw networkError(err);
+    }
+    if (outcome.kind === "error") throw new ArchitectRequestError(outcome.error);
+    if (outcome.kind === "ended") throw new ArchitectRequestError("The connection to the Architect was lost. Please try again.");
+    return verifyResult(outcome.result);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);

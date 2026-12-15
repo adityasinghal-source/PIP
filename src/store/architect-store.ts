@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { GenerationResult } from "@/ai/architect";
+import type { ArchitectProgress, GenerationResult, RejectionStage } from "@/ai/architect";
 import { ArchitectRequestError, fetchArchitectStatus, requestGeneratedLevel, type ArchitectStatus } from "@/ai/client";
 import { loadLevel } from "@/game/engine/level-index";
 import type { GenerationRequest, Mechanic } from "@/schemas/generation-schema";
@@ -19,6 +19,10 @@ interface ArchitectState {
   status: "idle" | "loading" | "done" | "error";
   startedAt: number | null;
   error: string | null;
+  /** Latest streamed progress for the request in flight. */
+  progress: ArchitectProgress | null;
+  /** Why the most recent design was rejected. */
+  lastRejection: RejectionStage | null;
   result: GenerationResult | null;
   /** Provider connected on the server (null until checked). */
   connection: ArchitectStatus | null;
@@ -49,6 +53,8 @@ export const useArchitect = create<ArchitectState>()(
       status: "idle",
       startedAt: null,
       error: null,
+      progress: null,
+      lastRejection: null,
       result: null,
       connection: null,
 
@@ -69,9 +75,15 @@ export const useArchitect = create<ArchitectState>()(
         const { difficulty, theme, mechanics } = get();
         const { records, architectHistory } = useProgress.getState();
         const req: GenerationRequest = { difficulty, theme, mechanics, performance: playerPerformance(records, architectHistory) };
-        set({ status: "loading", startedAt: Date.now(), error: null });
+        set({ status: "loading", startedAt: Date.now(), error: null, progress: null, lastRejection: null });
         try {
-          const result = await requestGeneratedLevel(req, inflight.signal);
+          const result = await requestGeneratedLevel(req, inflight.signal, (progress) =>
+            set(
+              progress.type === "rejected"
+                ? { progress, lastRejection: progress.stage }
+                : { progress },
+            ),
+          );
           set({ status: "done", result, startedAt: null });
           playSfx(result.source === "architect" ? "win" : "toggle");
           get().previewResult();
