@@ -11,6 +11,7 @@ import { PALETTES } from "./game/palette";
 import { CompletionScreen } from "./hud/CompletionScreen";
 import { FailScreen } from "./hud/FailScreen";
 import { GameHUD } from "./hud/GameHUD";
+import { ArchitectWorkshop } from "./menus/ArchitectWorkshop";
 import { HomeScreen } from "./menus/HomeScreen";
 import { HowToPlay } from "./menus/HowToPlay";
 import { SettingsPanel } from "./menus/SettingsPanel";
@@ -50,6 +51,7 @@ export default function GameApp() {
 
       {screen === "home" && <HomeScreen />}
       {screen === "worlds" && <WorldSelect />}
+      {screen === "workshop" && <ArchitectWorkshop />}
       {screen === "playing" && !loadError && (
         <>
           <GameHUD />

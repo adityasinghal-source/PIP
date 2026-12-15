@@ -39,7 +39,7 @@ export function World({ idx, highQuality }: { idx: LevelIndex; highQuality: bool
   return (
     <>
       <Lights pal={pal} radius={radius} shadows={highQuality} />
-      <CameraRig radius={radius} focusY={maxH * 0.35} showcase={screen !== "playing"} />
+      <CameraRig radius={radius} focusY={maxH * 0.35} showcase={screen !== "playing"} frame={screen === "workshop" ? "workshop" : "center"} />
       <Clouds radius={radius} />
       <group ref={float}>
         <group position={[-cx, 0, -cz]}>

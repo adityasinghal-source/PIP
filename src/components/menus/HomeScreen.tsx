@@ -3,7 +3,7 @@
 import { LEVEL_ORDER } from "@/game/levels";
 import { useGame } from "@/store/game-store";
 import { totalScore, useProgress } from "@/store/progress-store";
-import { GearGlyph, HelpIcon, MapIcon, PlayIcon, SettingsIcon } from "../ui/Icons";
+import { GearGlyph, HelpIcon, MapIcon, PlayIcon, SettingsIcon, SparkleIcon } from "../ui/Icons";
 import { PipBadge } from "../ui/PipBadge";
 
 export function HomeScreen() {
@@ -46,9 +46,14 @@ export function HomeScreen() {
         <button onClick={() => startLevel(nextUp)} className="btn-chunky btn-primary h-16 w-full text-2xl">
           <PlayIcon size={26} /> {started ? "Continue" : "Play"}
         </button>
-        <button onClick={() => setScreen("worlds")} className="btn-chunky btn-mint h-13 w-full py-3 text-lg">
-          <MapIcon size={22} /> Worlds
-        </button>
+        <div className="flex w-full gap-3">
+          <button onClick={() => setScreen("worlds")} className="btn-chunky btn-mint h-13 flex-1 py-3 text-lg">
+            <MapIcon size={22} /> Worlds
+          </button>
+          <button onClick={() => setScreen("workshop")} className="btn-chunky btn-violet h-13 flex-1 py-3 text-lg">
+            <SparkleIcon size={20} /> Architect
+          </button>
+        </div>
         <div className="flex w-full gap-3">
           <button onClick={() => setModal("howto")} className="btn-chunky btn-soft h-12 flex-1 text-base">
             <HelpIcon size={20} /> How to Play

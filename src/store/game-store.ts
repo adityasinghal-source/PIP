@@ -18,7 +18,7 @@ import { playSfx } from "@/utils/sfx";
 import { useCamera } from "./camera-store";
 import { useProgress } from "./progress-store";
 
-export type Screen = "home" | "worlds" | "playing";
+export type Screen = "home" | "worlds" | "workshop" | "playing";
 export type Modal = "howto" | "settings" | null;
 
 export interface TapMarker {
@@ -79,6 +79,8 @@ interface GameStore {
   // --- Actions ---
   /** Load a level. With `preview`, it becomes the home-screen backdrop instead of starting play. */
   startLevel: (id: string, opts?: { preview?: boolean }) => void;
+  /** Load an already-validated level (e.g. from the Architect). Never pass unvalidated data. */
+  startCustomLevel: (level: Level, opts?: { preview?: boolean }) => void;
   restart: () => void;
   undo: () => void;
   tapCell: (c: Cell) => void;
@@ -140,6 +142,15 @@ export const useGame = create<GameStore>()((set, get) => {
     const result = scoreLevel(final.moves, level.parMoves, final.collected.length, level.gears.length);
     set({ result, resultId: nextId(), hint: null });
     setTimeout(() => playSfx("win"), 250);
+    if (level.source === "architect") {
+      // Generated puzzles don't touch campaign progress, but they do inform the next generation.
+      useProgress.getState().recordArchitectResult({
+        stars: result.stars,
+        movesOverPar: result.moves - result.par,
+        gearRate: level.gears.length ? result.gearCount / level.gears.length : 1,
+      });
+      return;
+    }
     useProgress.getState().recordResult(
       levelId,
       { bestScore: result.total, bestGears: result.gearCount, bestMoves: result.moves, stars: result.stars },
@@ -313,13 +324,21 @@ export const useGame = create<GameStore>()((set, get) => {
     toast: null,
 
     startLevel: (id, opts) => {
+      try {
+        get().startCustomLevel(getLevel(id), opts);
+      } catch (err) {
+        const preview = !!opts?.preview;
+        set({ loadError: err instanceof Error ? err.message : String(err), screen: preview ? get().screen : "playing" });
+      }
+    },
+
+    startCustomLevel: (level, opts) => {
       const preview = !!opts?.preview;
       try {
-        const level = getLevel(id);
         const idx = buildLevelIndex(level);
         useCamera.getState().reset();
         set({
-          levelId: id,
+          levelId: level.id,
           level,
           idx,
           loadError: null,
@@ -428,7 +447,11 @@ export const useGame = create<GameStore>()((set, get) => {
     dismissHint: () => set({ hint: null }),
 
     goNext: () => {
-      const { levelId } = get();
+      const { levelId, level } = get();
+      if (level?.source === "architect") {
+        set({ screen: "workshop" });
+        return;
+      }
       const next = levelId ? nextLevelId(levelId) : null;
       if (next) get().startLevel(next);
       else set({ screen: "worlds" });

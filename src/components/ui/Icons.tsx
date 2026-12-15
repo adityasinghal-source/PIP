@@ -92,6 +92,23 @@ export const SettingsIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const SparkleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3l1.8 4.9L18.5 9.7l-4.7 1.8L12 16.4l-1.8-4.9L5.5 9.7l4.7-1.8z" fill="currentColor" stroke="none" />
+    <path d="M18.5 15.5l.8 2.1 2.2.9-2.2.8-.8 2.2-.9-2.2-2.1-.8 2.1-.9z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+export const CheckIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Svg>
+);
+export const CrossIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 7l10 10M17 7L7 17" />
+  </Svg>
+);
+
 /** Filled gear glyph for collectible counters. */
 export function GearGlyph({ size = 20, className }: { size?: number; className?: string }) {
   const teeth = 8;

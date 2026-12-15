@@ -124,6 +124,8 @@ export const LevelSchema = z.object({
   worldName: z.string().min(1),
   theme: ThemeSchema,
   difficulty: z.enum(["easy", "medium", "hard"]),
+  /** Where the level came from: the hand-made campaign or the AI Architect. */
+  source: z.enum(["campaign", "architect"]).default("campaign"),
   intro: z.string().default(""),
   tiles: z.array(TileSchema).min(2).max(400),
   bridges: z.array(BridgeSchema).default([]),

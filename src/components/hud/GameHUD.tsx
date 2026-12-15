@@ -79,11 +79,17 @@ export function GameHUD() {
       {/* Top bar */}
       <header className="flex items-start justify-between gap-2 px-3 sm:px-5">
         <div className="pointer-events-auto flex min-w-0 items-center gap-2">
-          <button onClick={() => setScreen("worlds")} className="btn-chunky btn-soft h-12 w-12 shrink-0" aria-label="World map">
+          <button
+            onClick={() => setScreen(level.source === "architect" ? "workshop" : "worlds")}
+            className="btn-chunky btn-soft h-12 w-12 shrink-0"
+            aria-label={level.source === "architect" ? "Back to the Workshop" : "World map"}
+          >
             <BackIcon size={22} />
           </button>
           <div className="glass-panel min-w-0 rounded-2xl px-3 py-1.5">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-pip">World {level.world}</p>
+            <p className={`text-[10px] font-extrabold uppercase tracking-[0.18em] ${level.source === "architect" ? "text-[#8a68f5]" : "text-pip"}`}>
+              {level.source === "architect" ? "Architect puzzle" : `World ${level.world}`}
+            </p>
             <h1 className="truncate font-display text-[15px] font-bold leading-tight text-ink sm:text-lg">{level.name}</h1>
           </div>
         </div>

@@ -122,16 +122,33 @@ export function checkLevelConsistency(level: Level): string[] {
     ids.add(id);
   };
 
-  const isFlatFloor = (x: number, z: number) => {
-    const t = idx.tiles.get(cellKey(x, z));
-    return !!t && t.kind !== "stairs" && t.kind !== "water" && !idx.blocked.has(cellKey(x, z));
+  const blockingDeco = new Map<string, string>();
+  for (const d of level.decorations) if (idx.blocked.has(cellKey(d.x, d.z))) blockingDeco.set(cellKey(d.x, d.z), d.kind);
+
+  /**
+   * Why a cell can't hold an object, or null if it is flat open floor. The
+   * explanation matters: it is fed back to the AI Architect so it can repair.
+   */
+  const floorProblem = (x: number, z: number): string | null => {
+    const k = cellKey(x, z);
+    const t = idx.tiles.get(k);
+    if (!t) return idx.bridgeCells.has(k) ? `(${k}) is a bridge cell, not solid ground` : `there is no tile at (${k}), it is open sky`;
+    if (t.kind === "stairs") return `the tile at (${k}) is stairs`;
+    if (t.kind === "water") return `the tile at (${k}) is water`;
+    const deco = blockingDeco.get(k);
+    if (deco) return `a blocking ${deco} decoration occupies (${k})`;
+    return null;
+  };
+  const placementProblem = (what: string, x: number, z: number) => {
+    const why = floorProblem(x, z);
+    if (why) problems.push(`${what} must be on flat open ground, but ${why}.`);
   };
 
   for (const b of level.bridges) {
     claimId(b.id, "bridge");
     for (const c of b.cells) {
       const k = cellKey(c.x, c.z);
-      if (idx.tiles.has(k)) problems.push(`Bridge ${b.id} overlaps a tile at ${k}.`);
+      if (idx.tiles.has(k)) problems.push(`Bridge ${b.id} cell (${k}) overlaps an existing tile; bridge cells must be over open sky (remove that tile or move the bridge).`);
     }
     for (const ref of b.activatedBy) {
       if (!idx.switches.has(ref) && !idx.plates.has(ref)) {
@@ -150,17 +167,17 @@ export function checkLevelConsistency(level: Level): string[] {
 
   for (const s of level.switches) {
     claimId(s.id, "switch");
-    if (!isFlatFloor(s.x, s.z)) problems.push(`Switch ${s.id} is not on flat open ground.`);
+    placementProblem(`Switch ${s.id}`, s.x, s.z);
     occupy(s.x, s.z, `switch ${s.id}`);
   }
   for (const p of level.plates) {
     claimId(p.id, "plate");
-    if (!isFlatFloor(p.x, p.z)) problems.push(`Plate ${p.id} is not on flat open ground.`);
+    placementProblem(`Plate ${p.id}`, p.x, p.z);
     occupy(p.x, p.z, `plate ${p.id}`);
   }
   for (const b of level.blocks) {
     claimId(b.id, "block");
-    if (!isFlatFloor(b.x, b.z)) problems.push(`Block ${b.id} is not on flat open ground.`);
+    placementProblem(`Crate ${b.id}`, b.x, b.z);
     if (!idx.plateAt.has(cellKey(b.x, b.z))) occupy(b.x, b.z, `block ${b.id}`);
   }
   for (const g of level.gears) {
@@ -168,12 +185,12 @@ export function checkLevelConsistency(level: Level): string[] {
     const k = cellKey(g.x, g.z);
     const onBridge = idx.bridgeCells.has(k);
     if (!onBridge && (!idx.tiles.has(k) || idx.blocked.has(k) || idx.tiles.get(k)?.kind === "water")) {
-      problems.push(`Gear ${g.id} is not on walkable ground.`);
+      problems.push(`Gear ${g.id} must be on a walkable tile or bridge cell, but ${floorProblem(g.x, g.z) ?? `(${k}) is not walkable`}.`);
     }
   }
   for (const h of level.hazards) {
     claimId(h.id, "hazard");
-    if (!isFlatFloor(h.x, h.z)) problems.push(`Hazard ${h.id} is not on flat open ground.`);
+    placementProblem(`Hazard ${h.id}`, h.x, h.z);
     occupy(h.x, h.z, `hazard ${h.id}`);
     for (const ref of h.disabledBy ?? []) {
       if (!idx.switches.has(ref) && !idx.plates.has(ref)) {
@@ -182,8 +199,8 @@ export function checkLevelConsistency(level: Level): string[] {
     }
   }
 
-  if (!isFlatFloor(level.start.x, level.start.z)) problems.push("Start is not on flat open ground.");
-  if (!isFlatFloor(level.exit.x, level.exit.z)) problems.push("Exit is not on flat open ground.");
+  placementProblem("The start", level.start.x, level.start.z);
+  placementProblem("The exit", level.exit.x, level.exit.z);
   occupy(level.exit.x, level.exit.z, "exit portal");
   if (level.start.x === level.exit.x && level.start.z === level.exit.z) {
     problems.push("Start and exit are the same cell.");

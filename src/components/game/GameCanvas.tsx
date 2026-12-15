@@ -47,7 +47,8 @@ export default function GameCanvas() {
       <CanvasErrorBoundary>
         <Canvas
           key={hq ? "hq" : "lq"}
-          shadows={hq}
+          // three r18x removed PCFSoftShadowMap; ask for PCF directly to avoid the fallback warning.
+          shadows={hq ? "percentage" : false}
           dpr={hq ? [1, 2] : [1, 1.25]}
           camera={{ fov: 30, near: 0.5, far: 220, position: [18, 14, 18] }}
           gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping, powerPreference: "high-performance" }}

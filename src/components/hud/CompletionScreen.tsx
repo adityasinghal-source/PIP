@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { nextLevelId } from "@/game/levels";
 import type { ScoreBreakdown } from "@/game/scoring/score";
 import { useGame } from "@/store/game-store";
-import { GearGlyph, MapIcon, PlayIcon, RestartIcon, StarGlyph } from "../ui/Icons";
+import { GearGlyph, MapIcon, PlayIcon, RestartIcon, SparkleIcon, StarGlyph } from "../ui/Icons";
 import { PipBadge } from "../ui/PipBadge";
 
 const CONFETTI_COLORS = ["#ff8a3d", "#2ec4b6", "#ffd166", "#ff6f91", "#9b7bff", "#7fd05e"];
@@ -94,7 +94,8 @@ function CompletionCard({ result }: { result: ScoreBreakdown }) {
 
   const total = useCountUp(visible ? result.total : 0, 900, 900);
   if (!level || !visible) return null;
-  const next = levelId ? nextLevelId(levelId) : null;
+  const architect = level.source === "architect";
+  const next = !architect && levelId ? nextLevelId(levelId) : null;
 
   return (
     <div className="absolute inset-0 z-30 grid place-items-center bg-ink/25 p-4 backdrop-blur-[2px]">
@@ -103,7 +104,9 @@ function CompletionCard({ result }: { result: ScoreBreakdown }) {
         <div className="absolute -top-10 left-1/2 -translate-x-1/2 drop-shadow-[0_10px_14px_rgba(31,42,68,0.3)]">
           <PipBadge size={84} happy />
         </div>
-        <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-pip">World {level.world} complete</p>
+        <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-pip">
+          {architect ? "Architect puzzle solved" : `World ${level.world} complete`}
+        </p>
         <h2 className="font-display text-3xl font-bold text-ink">Portal reached!</h2>
 
         <div className="my-3 flex items-end justify-center gap-2 text-[#f5b400]">
@@ -136,7 +139,11 @@ function CompletionCard({ result }: { result: ScoreBreakdown }) {
           <button onClick={restart} className="btn-chunky btn-soft h-14 flex-1 text-lg">
             <RestartIcon size={20} /> Replay
           </button>
-          {next ? (
+          {architect ? (
+            <button onClick={() => setScreen("workshop")} className="btn-chunky btn-violet h-14 flex-[1.4] text-lg">
+              <SparkleIcon size={20} /> New puzzle
+            </button>
+          ) : next ? (
             <button onClick={goNext} className="btn-chunky btn-primary h-14 flex-[1.4] text-lg">
               Next level <PlayIcon size={20} />
             </button>
@@ -146,7 +153,8 @@ function CompletionCard({ result }: { result: ScoreBreakdown }) {
             </button>
           )}
         </div>
-        {!next && <p className="mt-3 text-sm font-bold text-ink/60">You restored every Pocket World. Pip is very proud of you.</p>}
+        {!next && !architect && <p className="mt-3 text-sm font-bold text-ink/60">You restored every Pocket World. Pip is very proud of you.</p>}
+        {architect && <p className="mt-3 text-xs font-bold text-ink/50">The Architect will use this result to pitch your next puzzle.</p>}
       </div>
     </div>
   );

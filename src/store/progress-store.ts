@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { LEVEL_ORDER } from "@/game/levels";
+import { getLevel, LEVEL_ORDER } from "@/game/levels";
+import type { Performance } from "@/schemas/generation-schema";
 
 export interface LevelRecord {
   bestScore: number;
@@ -15,11 +16,20 @@ export interface Settings {
   showGuides: boolean;
 }
 
+export interface ArchitectRecord {
+  stars: number;
+  movesOverPar: number;
+  gearRate: number;
+}
+
 interface ProgressState {
   unlocked: string[];
   records: Record<string, LevelRecord>;
+  /** Most recent solved Architect puzzles (newest last), used to adapt future generations. */
+  architectHistory: ArchitectRecord[];
   settings: Settings;
   recordResult: (levelId: string, rec: LevelRecord, unlockNext: string | null) => void;
+  recordArchitectResult: (rec: ArchitectRecord) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   resetProgress: () => void;
 }
@@ -32,7 +42,9 @@ export const useProgress = create<ProgressState>()(
     (set) => ({
       unlocked: [LEVEL_ORDER[0]],
       records: {},
+      architectHistory: [],
       settings: DEFAULT_SETTINGS,
+      recordArchitectResult: (rec) => set((s) => ({ architectHistory: [...s.architectHistory, rec].slice(-10) })),
       recordResult: (levelId, rec, unlockNext) =>
         set((s) => {
           const prev = s.records[levelId];
@@ -50,7 +62,7 @@ export const useProgress = create<ProgressState>()(
           return { records: { ...s.records, [levelId]: merged }, unlocked: [...unlocked] };
         }),
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
-      resetProgress: () => set({ unlocked: [LEVEL_ORDER[0]], records: {} }),
+      resetProgress: () => set({ unlocked: [LEVEL_ORDER[0]], records: {}, architectHistory: [] }),
     }),
     {
       name: "pip-pocket-worlds:v1",
@@ -71,4 +83,30 @@ export const useProgress = create<ProgressState>()(
 
 export function totalScore(records: Record<string, LevelRecord>): number {
   return Object.values(records).reduce((sum, r) => sum + r.bestScore, 0);
+}
+
+/** Summarise campaign + Architect play into the signal the Architect adapts to. */
+export function playerPerformance(records: Record<string, LevelRecord>, history: ArchitectRecord[]): Performance {
+  const samples: ArchitectRecord[] = [...history];
+  for (const [id, r] of Object.entries(records)) {
+    try {
+      const level = getLevel(id);
+      samples.push({
+        stars: r.stars,
+        movesOverPar: r.bestMoves - level.parMoves,
+        gearRate: level.gears.length ? r.bestGears / level.gears.length : 1,
+      });
+    } catch {
+      // A record for a level that no longer exists; ignore it.
+    }
+  }
+  if (samples.length === 0) return { levelsCompleted: 0, avgStars: 0, avgMovesOverPar: 0, gearRate: 0 };
+  const avg = (f: (s: ArchitectRecord) => number) => samples.reduce((n, s) => n + f(s), 0) / samples.length;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  return {
+    levelsCompleted: samples.length,
+    avgStars: clamp(avg((s) => s.stars), 0, 3),
+    avgMovesOverPar: clamp(avg((s) => s.movesOverPar), -100, 500),
+    gearRate: clamp(avg((s) => s.gearRate), 0, 1),
+  };
 }

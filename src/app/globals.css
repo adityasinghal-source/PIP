@@ -123,6 +123,17 @@
   .btn-mint:active {
     box-shadow: 0 2px 0 var(--color-mint-dark);
   }
+  .btn-violet {
+    background: linear-gradient(180deg, #a98bff 0%, #8a68f5 100%);
+    color: white;
+    box-shadow:
+      0 5px 0 #6a4bd6,
+      0 12px 22px -8px rgb(106 75 214 / 0.55);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.15);
+  }
+  .btn-violet:active {
+    box-shadow: 0 2px 0 #6a4bd6;
+  }
   .btn-soft {
     background: rgb(255 255 255 / 0.88);
     color: var(--color-ink);

@@ -34,7 +34,7 @@ function FailCard() {
           <button onClick={restart} className="btn-chunky btn-primary h-14 w-full text-lg">
             <RestartIcon size={20} /> Try again
           </button>
-          <button onClick={() => setScreen("worlds")} className="btn-chunky btn-soft h-12 w-full text-base">
+          <button onClick={() => setScreen(useGame.getState().level?.source === "architect" ? "workshop" : "worlds")} className="btn-chunky btn-soft h-12 w-full text-base">
             <MapIcon size={18} /> World map
           </button>
         </div>

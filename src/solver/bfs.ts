@@ -13,6 +13,8 @@ export interface SolveResult {
   explored: number;
   /** True when the search hit the node limit before finishing. */
   truncated: boolean;
+  /** When unsolvable: every cell Pip stood on in any explored state ("x,z" keys). */
+  reachable?: string[];
 }
 
 export interface SolveOptions {
@@ -71,7 +73,8 @@ export function solveFrom(idx: LevelIndex, initial: GameState, opts: SolveOption
       }
     }
   }
-  return { solvable: false, actions: [], explored: nodes.length, truncated: false };
+  const reachable = [...new Set(nodes.map((n) => `${n.state.pip.x},${n.state.pip.z}`))];
+  return { solvable: false, actions: [], explored: nodes.length, truncated: false, reachable };
 }
 
 function rebuild(nodes: { parent: number; action: SolverAction | null }[], end: number): SolverAction[] {
